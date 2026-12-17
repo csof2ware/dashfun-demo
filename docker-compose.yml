@@ -12,34 +12,36 @@ services:
       - "8545:8545"
     networks:
       - dashfun-network
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8545"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
 
-  deploy-contracts:
+  deploy:
     image: node:18-alpine
     container_name: dashfun-deploy
     working_dir: /app
     volumes:
       - ./contracts:/app
-    command: sh -c "sleep 5 && npm install && npx hardhat run scripts/deploy.ts --network localhost"
+    command: sh -c "sleep 8 && npm install && npx hardhat run scripts/deploy.ts --network localhost"
     depends_on:
-      hardhat-node:
-        condition: service_healthy
+      - hardhat-node
+    networks:
+      - dashfun-network
+
+  backend:
+    build: ./backend
+    container_name: dasharcade-backend
+    env_file:
+      - backend/.env
+    ports:
+      - "3001:3001"
     networks:
       - dashfun-network
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: dashfun-frontend
+    build: ./frontend
+    container_name: dasharcade-frontend
     ports:
       - "3000:3000"
     depends_on:
-      - hardhat-node
+      - backend
     networks:
       - dashfun-network
 
