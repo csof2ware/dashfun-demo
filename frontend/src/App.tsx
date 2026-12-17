@@ -7,6 +7,7 @@ import DashFunNFT from './contracts/DashFunNFT.json'
 declare global { interface Window { ethereum?: any; Telegram?: any; } }
 
 const BACKEND_URL = 'https://23db-186-204-63-190.ngrok-free.app'
+const LOCAL_CHAIN_ID = '0x7a69' // 31337
 
 const GAMES = [
   { id: 'dice', name: 'Dash Dice', image: '🎲', category: 'Strategy', playable: true },
@@ -23,9 +24,60 @@ function App() {
   const [diceRoll, setDiceRoll] = useState<number | null>(null)
   const [diceResult, setDiceResult] = useState<'win' | 'lose' | null>(null)
   const [wins, setWins] = useState(0)
+  const [account, setAccount] = useState('')
+  const [chainOk, setChainOk] = useState(false)
 
   const hasMetaMask = typeof window !== 'undefined' && !!window.ethereum
-  const inTelegram = typeof window !== 'undefined' && !!window.Telegram?.WebApp
+
+  // Conecta a conta (eth_requestAccounts) e garante a rede Localhost
+  const connectWallet = async () => {
+    if (!window.ethereum) { setTxStatus('❌ MetaMask não instalada'); return false }
+    try {
+      const accts = await window.ethereum.request({ method: 'eth_requestAccounts' })
+      if (accts && accts[0]) setAccount(accts[0])
+      const ok = await ensureLocalhost()
+      return ok
+    } catch (e: any) {
+      setTxStatus('❌ Conexão recusada: ' + (e.message || ''))
+      return false
+    }
+  }
+
+  // Verifica a rede; se não for Localhost, troca (ou adiciona)
+  const ensureLocalhost = async () => {
+    try {
+      const cid = await window.ethereum.request({ method: 'eth_chainId' })
+      if (cid === LOCAL_CHAIN_ID) { setChainOk(true); return true }
+      try {
+        await window.ethereum.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: LOCAL_CHAIN_ID }]
+        })
+        setChainOk(true)
+        return true
+      } catch (swErr: any) {
+        if (swErr.code === 4902) {
+          await window.ethereum.request({
+            method: 'wallet_addEthereumChain',
+            params: [{
+              chainId: LOCAL_CHAIN_ID,
+              chainName: 'DashFun Local',
+              nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+              rpcUrls: ['http://127.0.0.1:8545']
+            }]
+          })
+          setChainOk(true)
+          return true
+        }
+        setTxStatus('❌ Falha ao trocar rede: ' + (swErr.message || ''))
+        setChainOk(false)
+        return false
+      }
+    } catch (e: any) {
+      setTxStatus('❌ Erro de rede: ' + (e.message || ''))
+      return false
+    }
+  }
 
   const handleLogin = async (authData: any) => {
     setLoading(true)
@@ -50,6 +102,11 @@ function App() {
     }
     const saved = localStorage.getItem('dasharcade_user')
     if (saved) { setUser(JSON.parse(saved)); fetch(BACKEND_URL + '/leaderboard').then(r => r.json()).then(setLeaderboard) }
+    // Sincroniza conta/rede da MetaMask quando muda
+    if (window.ethereum) {
+      window.ethereum.on('accountsChanged', (a: string[]) => setAccount(a[0] || ''))
+      window.ethereum.on('chainChanged', () => { ensureLocalhost() })
+    }
   }, [])
 
   const claimReward = async () => {
@@ -63,6 +120,9 @@ function App() {
       } catch (e: any) { setTxStatus('❌ ' + (e.message || 'erro')) }
       setLoading(false); return
     }
+    // ON-CHAIN: conecta + garante rede ANTES de transacionar
+    const ready = await connectWallet()
+    if (!ready) return
     setLoading(true); setTxStatus('Processando on-chain...')
     try {
       const provider = new ethers.providers.Web3Provider(window.ethereum)
@@ -89,12 +149,14 @@ function App() {
       } catch (e: any) { setTxStatus('❌ ' + (e.reason || e.message)) }
       setWins(0); return
     }
+    const ready = await connectWallet()
+    if (!ready) return
     setTxStatus('🏆 Mintando NFT on-chain...')
     try {
       const provider = new ethers.providers.Web3Provider(window.ethereum)
       const signer = provider.getSigner()
       const nft = new ethers.Contract(CONTRACT_ADDRESSES.DashFunNFT, DashFunNFT.abi, signer)
-      const tx = await nft.mintItem(user.telegramId, 'https://dasharcade.io/nft/dice-champion', 0, 3, 100)
+      const tx = await nft.mintItem(account, 'https://dasharcade.io/nft/dice-champion', 0, 3, 100)
       await tx.wait()
       const res = await fetch(BACKEND_URL + '/user/' + user.telegramId + '/mint-onchain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nftName: name, txHash: tx.hash }) })
       const data = await res.json()
@@ -154,6 +216,18 @@ function App() {
           <div className="stat"><b className="xp">⭐ {user.xp}</b><small>XP</small></div>
           <div className="stat"><b className="gem">💎 {user.gems}</b><small>GEMS</small></div>
         </div>
+      </div>
+
+      {/* Banner de wallet/rede */}
+      <div className="panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ fontSize: 12 }}>
+          {account
+            ? <span>👛 {account.slice(0,6)}...{account.slice(-4)} <span style={{ color: chainOk ? 'var(--green)' : 'var(--amber)' }}>{chainOk ? '· Localhost ✓' : '· rede errada'}</span></span>
+            : <span style={{ color: 'var(--muted)' }}>👛 Wallet não conectada</span>}
+        </div>
+        {!account
+          ? <button className="btn btn-cyan" style={{ padding: '6px 14px', fontSize: 12 }} onClick={connectWallet}>🦊 Conectar MetaMask</button>
+          : !chainOk && <button className="btn btn-amber" style={{ padding: '6px 14px', fontSize: 12 }} onClick={ensureLocalhost}>Trocar p/ Localhost</button>}
       </div>
 
       <div className="panel">
