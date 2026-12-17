@@ -1,9 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DashFun Demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <title>DashArcade</title>
+    <!-- SCRIPT OFICIAL DO TELEGRAM WEBAPP (habilita window.Telegram.WebApp) -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+      // Ao abrir como Mini App: expande tela cheia e limpa o mock antigo
+      // (para forçar login REAL com o ID verdadeiro do Telegram)
+      if (window.Telegram && window.Telegram.WebApp) {
+        var tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+        if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+          var saved = localStorage.getItem('dasharcade_user');
+          if (saved) {
+            try {
+              var u = JSON.parse(saved);
+              if (String(u.telegramId) === '123456789') {
+                localStorage.removeItem('dasharcade_user');
+                console.log('🧹 Mock removido, forçando login real do Telegram');
+              }
+            } catch (e) {}
+          }
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
