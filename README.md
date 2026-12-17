@@ -1,309 +1,161 @@
-# 🎮 DashFun Demo
+# 🎮 DashArcade — Web3 Game Hub on Telegram
 
-*Plataforma Web3 de jogos Play-to-Earn (P2C) com NFTs e Tokenomics*
+> Demo de portfólio replicando o modelo *híbrido Web2/Web3* do ecossistema DashFun:
+> Telegram Mini App + Smart Contracts (Solidity) + Bot notifications + NFT loop.
 
-Projeto completo de demonstração de um ecossistema blockchain para jogos, com contratos inteligentes Solidity, frontend React com MetaMask e orquestração Docker.
-
----
-
-## 📋 Visão Geral
-
-DashFun é um ecossistema de jogos descentralizado composto por 4 contratos inteligentes que trabalham em conjunto para criar uma experiência completa de P2C (Play-to-Create/Conquer).
-
-### 🏗️ Arquitetura
-
-┌─────────────────┐      ┌──────────────────┐
-│   Frontend      │◄────►│   Hardhat Node   │
-│   React + Vite  │      │   (Blockchain)   │
-│   MetaMask      │      │   localhost:8545 │
-└─────────────────┘      └──────────────────┘
-│                         │
-└──────────┬──────────────┘
-│
-┌──────────▼──────────┐
-│  Smart Contracts    │
-│  (Solidity 0.8.19)  │
-└─────────────────────┘
-
+*Stack:* Solidity 0.8.19 · Hardhat · React + Vite + TypeScript · Node/Express · Ethers v5 · Telegram Bot API · Docker · Git
 
 ---
 
-## 📜 Contratos Inteligentes
+## 🧠 Mindmap — Ecossistema DashFun (referência)
 
-### 1. 🪙 DashToken (ERC-20)
-*Endereço:* 0x5FbDB2315678afecb367f032d93F642f64180aa3
+DASHFUN (dashfun.games)
+├── 🎯 Visão: "Steam Web3 de jogos gerados por IA"
+├── 📲 Plataforma core: Telegram MiniApp (+ Line/Kakao futuro)
+├── 🪙 Token Economy (DFUN)
+│   ├── Deflação (buyback & burn)
+│   ├── Staking
+│   ├── Power / Master Nodes
+│   └── Demanda via in-game
+├── 🎮 Catálogo 200+ jogos (Dice Mage, Bass, Abyss Fishing, Match Land...)
+├── 🤖 IA (NPCs, quests, assets, ferramentas de criação)
+├── 🖼️ NFTs interoperáveis entre jogos (cross-chain)
+├── 👥 Social: guild battles, PVP leaderboards
+├── 🏛️ DAO governance (2025 Q3)
+└── 📅 Roadmap 2024 Q3 → 2026 (P2C model)
 
-Token utilitário do ecossistema DashFun.
 
-*Características:*
-- Nome: Dash Token
-- Símbolo: DASH
-- Supply inicial: 100.000.000 DASH (mintados para o deployer)
-- Supply máximo: 1.000.000.000 DASH
-- Função mint() para criar novos tokens (respeitando o supply máximo)
 
-*Funções principais:*
-solidity
-function mint(address to, uint256 amount) external
+*Modelo econômico = P2C (Play-to-Compete)*, não P2E puro — recompensa vem de utilidade, não inflação infinita.
+
+---
+
+## 🏗️ Arquitetura
+
+
+┌──────────────┐   HTTPS    ┌──────────────┐   JSON-RPC   ┌──────────────────┐
+│  Telegram    │◄──────────►│   Backend    │◄────────────►│  Hardhat Node    │
+│  Mini App    │   ngrok    │  Node/Express│              │  localhost:8545  │
+│  (Vite:3000) │            │  (Express:3001)            └────────┬─────────┘
+└──────────────┘            └──────────────┘                     │
+│                       │  valida HMAC Telegram           │
+│                       │  dispara DM (Bot API)           ▼
+└───────────────────────┴──────────────────────►  4 Smart Contracts
 
 
 ---
 
-### 2. 🎨 DashFunNFT (ERC-721)
-*Endereço:* 0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
+## 📜 Smart Contracts (Fase 1)
 
-Contrato de NFTs para itens do jogo (armas, armaduras, personagens).
+| Contrato | Endereço (Hardhat) | Papel |
+|----------|-------------------|-------|
+| *DashToken* | 0x5FbDB2315678afecb367f032d93F642f64180aa3 | ERC-20, 100M supply, mint() |
+| *DashFunNFT* | 0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512 | ERC-721, mintItem(uri,type,rarity,power) |
+| *GameRewards* | 0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0 | Pool 1M DASH, claimReward() |
+| *P2CGame* | 0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9 | Motor P2C, matches + prêmios |
 
-*Características:*
-- Nome: DashFun Item
-- Símbolo: DFIT
-- Cada NFT tem metadados customizados:
-  - itemType (0=Arma, 1=Armadura, 2=Consumível)
-  - rarity (1=Comum, 2=Rara, 3=Lendária)
-  - power (poder do item)
-- URI do metadata armazenado por token
-
-*Funções principais:*
-solidity
-function mintItem(address to, string uri, uint8 itemType, uint8 rarity, uint16 power) external returns (uint256)
-function getItemDetails(uint256 tokenId) external view returns (uint8, uint8, uint16)
-
+> ⚠️ Endereços são determinísticos da conta #0 do Hardhat. Se o nó reiniciar, re-rode o deploy e atualize frontend/src/contracts/addresses.ts.
 
 ---
 
-### 3. 🎁 GameRewards
-*Endereço:* 0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0
+## 📲 Telegram Mini App + Bot (Fase 2)
 
-Sistema de recompensas do jogo. Distribui tokens DASH para jogadores.
-
-*Características:*
-- Vinculado ao DashToken
-- Pool inicial: 1.000.000 DASH (fornecido no deploy)
-- Recompensa por claim: 100 DASH
-- Controle anti-spam: 1 claim por endereço
-
-*Funções principais:*
-solidity
-function claimReward() external
-function setRewardAmount(uint256 amount) external onlyOwner
+### Fluxo real implementado
 
 
----
+1.Telegram → @DashArcadeBot → /start → botão "Open App"
 
-### 4. 🎯 P2CGame
-*Endereço:* 0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9
+2.Mini App abre (ngrok HTTPS → Vite:3000)
 
-Motor principal do jogo Play-to-Create. Gerencia partidas e recompensas.
+3.Login automático via Telegram WebApp (ID real, sem MetaMask)
 
-*Características:*
-- Sistema de partidas (matches)
-- Entrada em DASH para participar
-- Distribuição automática de prêmios
-- Histórico de partidas por jogador
+4.HUB: header (XP 💎) + Leaderboard 🏆 + grid de jogos + Meus NFTs 🖼️
 
-*Funções principais:*
-solidity
-function createMatch(uint256 entryFee) external payable
-function joinMatch(uint256 matchId) external payable
-function finishMatch(uint256 matchId, address winner) external
+5.Dash Dice: rolar dado → 3 vitórias = mint NFT
 
+6.Mint CUSTODIAL (no celular) ou ON-CHAIN (no desktop com MetaMask)
+
+7.Bot manda DM no Telegram 📩 ao mintar/claimar
+
+### Gaps do whitepaper fechados
+| Gap | Como resolvemos |
+|-----|-----------------|
+| Wallet-free onboarding | Login via Telegram WebApp (ID real) |
+| NFT interoperável | Badge "Dash Dice Champion" no HUB + contrato |
+| Leaderboard / PVP | Top 10 por XP no backend |
+| Bot notifications | sendMessage da Bot API (mint + claim) |
+| Modelo híbrido Web2/Web3 | Custodial no mobile + on-chain no desktop |
+
+### Backend (Node/Express)
+- POST /auth/telegram → valida HMAC do Telegram, cria usuário
+- GET  /leaderboard → top 10 por XP
+- POST /user/:id/claim → +100 DASH (custodial) + DM
+- POST /user/:id/mint-custodial → NFT custodial + DM
+- POST /user/:id/mint-onchain → confirma mint on-chain + DM com hash
 
 ---
 
-## 🚀 Como Executar
+## 🚀 Como rodar
 
-### 🔧 Pré-requisitos
-
-- Docker e Docker Compose instalados
-- OU Node.js 18+ e npm
-
-### 🐳 Opção 1: Docker (RECOMENDADO)
-
-*Subir tudo com 1 comando:*
+### Opção A — Docker (tudo em 1 comando)
 bash
 docker-compose up --build
 
+Sobe: hardhat-node (8545) + deploy + backend (3001) + frontend (3000).
 
-*Serviços iniciados:*
-- hardhat-node: Blockchain local na porta 8545
-- frontend: Interface web na porta 3000
-
-*Parar tudo:*
+### Opção B — Local (desenvolvimento)
 bash
-docker-compose down
+# T1 — blockchain
+cd contracts && npx hardhat node
+# T2 — deploy (outro terminal)
+cd contracts && npx hardhat run scripts/deploy.ts --network localhost
+# T3 — backend
+cd backend && npm install && npm start
+# T4 — frontend
+cd frontend && npm install && npm run dev
+# T5,T6 — túneis HTTPS (ngrok)
+ngrok http 3000   # frontend → /setdomain no BotFather
+ngrok http 3001   # backend  → BACKEND_URL no App.tsx
 
 
-*Ver logs:*
-bash
-docker-compose logs -f
+--------------------------------------------------------
+
+## 🤖 Configurar o Bot (BotFather)
 
 
----
-
-### 💻 Opção 2: Desenvolvimento Local
-
-#### 1. Instalar dependências dos contratos
-bash
-cd contracts
-npm install
+/newbot        → @DashArcadeBot  (gera o token → backend/.env)
+/newapp        → Mini App (URL ngrok frontend, 640x360 banner)
+/setdomain     → domínio ngrok frontend (sem https://)
+/setmenubutton → botão "Open App"
 
 
-#### 2. Iniciar a blockchain local
-bash
-npx hardhat node
-
-
-⚠️ *Deixe este terminal aberto!*
-
-#### 3. Compilar e deployar contratos (em outro terminal)
-bash
-cd contracts
-npx hardhat compile
-npx hardhat run scripts/deploy.ts --network localhost
-
-
-#### 4. Instalar dependências do frontend
-bash
-cd frontend
-npm install
-
-
-#### 5. Iniciar o frontend
-bash
-npm run dev
-
-
-Acesse: http://localhost:3000
-
----
-
-## 🦊 Configurar MetaMask
-
-### 1. Adicionar Rede Local
-
+## 🦊 MetaMask (para o modo on-chain no desktop)
 | Campo | Valor |
 |-------|-------|
-| Nome da Rede | DashFun Local |
-| URL RPC | http://127.0.0.1:8545 |
+| Nome | DashFun Local |
+| RPC | http://127.0.0.1:8545 |
 | Chain ID | 31337 |
 | Símbolo | ETH |
 
-### 2. Importar Conta de Teste
-
-*Chave privada (Conta #0 - 10.000 ETH):*
-
-
-⚠️ *NUNCA use esta chave em redes reais!*
+Chave da conta #0 (teste): 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 
 ---
 
-## 📂 Estrutura do Projeto
-
-
-dashfun-demo/
-├── contracts/              # Contratos Solidity
-│   ├── contracts/
-│   │   ├── DashToken.sol      # Token ERC-20
-│   │   ├── DashFunNFT.sol     # NFTs do jogo
-│   │   ├── GameRewards.sol    # Sistema de recompensas
-│   │   └── P2CGame.sol        # Motor do jogo
-│   ├── scripts/
-│   │   └── deploy.ts          # Script de deploy
-│   ├── hardhat.config.ts
-│   └── package.json
-│
-├── frontend/               # Interface React
-│   ├── src/
-│   │   ├── contracts/         # ABIs e endereços
-│   │   ├── App.tsx            # Componente principal
-│   │   └── main.tsx
-│   ├── Dockerfile
-│   ├── package.json
-│   └── vite.config.ts
-│
-├── docker-compose.yml      # Orquestração Docker
-└── README.md               # Esta documentação
-
----
-
-## 🧪 Contas de Teste (Hardhat)
-
-| # | Endereço | Chave Privada | Saldo |
-|---|----------|---------------|-------|
-| 0 | 0xf39F...2266 | 0xac09...ff80 | 10.000 ETH |
-| 1 | 0x7099...79C8 | 0x59c6...690d | 10.000 ETH |
-| 2 | 0x3C44...93BC | 0x5de4...365a | 10.000 ETH |
-
-(20 contas disponíveis no total)
-
----
-
-## 🛠️ Comandos Úteis
-
-### Contratos
-bash
-# Compilar
-npx hardhat compile
-
-# Testes
-npx hardhat test
-
-# Limpar artefatos
-npx hardhat clean
-
-# Console interativo
-npx hardhat console --network localhost
-
-
-### Frontend
-bash
-# Desenvolvimento
-npm run dev
-
-# Build de produção
-npm run build
-
-# Preview do build
-npm run preview
-
-
-### Docker
-bash
-# Subir tudo
-docker-compose up --build
-
-# Rodar em background
-docker-compose up -d
-
-# Parar
-docker-compose down
-
-# Ver logs específicos
-docker-compose logs frontend
-docker-compose logs hardhat-node
-
+## 🧪 Como testar
+1. Telegram → @DashArcadeBot → /start → Open App
+2. Jogue Dash Dice até ganhar 3x → NFT aparece + DM do bot
+3. Clique Claim → +100 DASH + DM do bot
+4. (Desktop) Chrome + MetaMask Localhost → mint/claim on-chain de verdade
 
 ---
 
 ## 🔐 Segurança
-
-⚠️ *ATENÇÃO:* Este é um projeto de demonstração para desenvolvimento local.
-
-- *NUNCA* use as chaves privadas das contas de teste em redes reais
-- *NUNCA* envie ETH real para os endereços listados
-- Os contratos não foram auditados para produção
-- Use apenas em ambiente de desenvolvimento/teste
-
----
+- Token do bot em backend/.env (fora do git via .gitignore).
+- validateTelegramAuth valida HMAC com o token do bot; modo dev aceita hash mock.
+- Chaves Hardhat são *somente de teste* — nunca em rede real.
 
 ## 📝 Licença
-
 MIT
 
----
-
-## 👨‍💻 Desenvolvido por
-
-*Leonardo Poeiras* - Projeto DashFun Demo
-
-Stack: Solidity + Hardhat + React + Vite + TypeScript + Docker + MetaMask
+## 👨‍💻 Autor
+*Leonardo Poeiras* — DashArcade (demo Web3 / Telegram Mini App)
