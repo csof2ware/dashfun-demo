@@ -6,8 +6,27 @@
 *Stack:* Solidity 0.8.19 · Hardhat · React + Vite + TypeScript · Node/Express · Ethers v5 · Telegram Bot API · ngrok · Docker · Git
 
 ## 🧠 Mindmap — Ecossistema DashFun (referência)
-[13:15, 17/12/2026] +55 11 95922-6726: ## 🏗️ Arquitetura
-[13:15, 17/12/2026] +55 11 95922-6726: ## 📜 Smart Contracts (Hardhat local)
+```text
+DASHFUN (dashfun.games)
+├── Visao: Steam Web3 de jogos gerados por IA
+├── Plataforma core: Telegram MiniApp (+ Line/Kakao futuro)
+├── Token Economy (DFUN): deflacao, staking, nodes, demanda in-game
+├── Catalogo 200+ jogos (Dice Mage, Bass, Abyss Fishing, Match Land...)
+├── IA: NPCs, quests, assets, ferramentas de criacao
+├── NFTs interoperaveis entre jogos (cross-chain)
+├── Social: guild battles, PVP leaderboards
+├── DAO governance
+└── Modelo = P2C (Play-to-Compete), nao P2E puro
+```
+
+## 🏗️ Arquitetura
+```text
+Telegram WebView --HTTPS--> ngrok:3000 --> Frontend (React/Vite)
+Frontend --HTTPS--> ngrok:3001 --> Backend (Node/Express) --HTTPS--> api.telegram.org (DM)
+Backend --JSON-RPC--> Hardhat Node:8545 --> 4 Smart Contracts
+```
+
+## 📜 Smart Contracts (Hardhat local)
 | Contrato | Endereço | Papel |
 |---|---|---|
 | DashToken | 0x5FbDB2315678afecb367f032d93F642f64180aa3 | ERC-20, 100M, mint() |
@@ -18,7 +37,7 @@
 ## 🗺️ Diagramas de Arquitetura (Mermaid)
 
 ### Fluxo completo (sequence)
-mermaid
+```mermaid
 sequenceDiagram
     autonumber
     actor U as Usuario
@@ -50,10 +69,10 @@ sequenceDiagram
     end
     B-->>F: 200 {user,leaderboard}
     F->>U: Mostra Meus NFTs
-
+```
 
 ### Componentes
-mermaid
+```mermaid
 flowchart TB
     subgraph Cel[Celular Telegram]
         TG[Telegram App] --> WV[WebView MiniApp]
@@ -78,10 +97,10 @@ flowchart TB
     BE -->|sendMessage| API --> TG
     MM -->|JSON-RPC| HH --> SC
     BE -.->|ethers| HH
-
+```
 
 ### Estados do usuário
-mermaid
+```mermaid
 stateDiagram-v2
     [*] --> Anonimo
     Anonimo --> Autenticado: POST /auth/telegram
@@ -91,9 +110,19 @@ stateDiagram-v2
     NFTGanho --> Autenticado: badge + DM
     Autenticado --> Claim: POST /claim
     Claim --> Autenticado: +100 DASH + DM
-
+```
 
 ## 📲 Telegram Mini App + Bot (Fase 2)
+```text
+1. Telegram -> @DashArcadeBot -> /start -> Open App
+2. Mini App abre (ngrok HTTPS -> Vite:3000)
+3. Login automatico via Telegram WebApp (ID real, sem MetaMask)
+4. HUB: header (XP/gemas) + Leaderboard + grid + Meus NFTs
+5. Dash Dice: rolar dado -> 3 vitorias = mint NFT
+6. Mint CUSTODIAL (celular) ou ON-CHAIN (desktop com MetaMask)
+7. Bot manda DM no Telegram ao mintar/claimar
+```
+
 ### Gaps do whitepaper fechados
 | Gap | Resolvemos |
 |---|---|
@@ -113,19 +142,27 @@ stateDiagram-v2
 
 ## 🚀 Como rodar
 ### Docker
-bash
+```bash
 docker-compose up --build
-
+```
 ### Local
-bash
+```bash
 cd contracts && npx hardhat node
 cd contracts && npx hardhat run scripts/deploy.ts --network localhost
 cd backend && npm install && npm start
 cd frontend && npm install && npm run dev
 ngrok http 3000
 ngrok http 3001
+```
 
 ## 🤖 BotFather
+```text
+/newbot  -> @DashArcadeBot (token -> backend/.env)
+/newapp  -> Mini App (URL ngrok frontend, banner 640x360)
+/setdomain -> dominio ngrok frontend (sem https://)
+/setmenubutton -> botao Open App
+```
+
 ## 🦊 MetaMask (on-chain desktop)
 Nome DashFun Local · RPC http://127.0.0.1:8545 · Chain ID 31337 · ETH
 Chave teste #0: 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
