@@ -183,3 +183,32 @@ MIT
 
 ## 👨‍💻 Autor
 *Leonardo Poeiras* — DashArcade (demo Web3 / Telegram Mini App)
+
+---
+
+## ⚡ Execução Rápida (1-Click para Recrutadores)
+
+Para rodar todo o ecossistema (Blockchain + Contratos + Backend + Frontend) de uma vez:
+
+1. *Clone o repositório:*
+bash
+   git clone https://github.com/csof2ware/dashfun-demo.git
+   cd dashfun-demo
+
+
+2. *Configure o Token do Bot (obrigatório para o Backend):*
+bash
+   cp backend/.env.example backend/.env
+   # Edite backend/.env e cole seu TELEGRAM_BOT_TOKEN
+
+
+3. *Execute o script mágico:*
+bash
+   ./start.sh
+
+
+4. *Acesse:*
+   - Frontend: http://localhost:3000
+   - Backend: http://localhost:3001
+
+> *Nota sobre o Telegram:* O Telegram Mini App exige HTTPS. Para testar a integração completa com o bot no celular, é necessário expor o frontend via ngrok http 3000 e atualizar o /setdomain no BotFather. A versão Web (Desktop + MetaMask) funciona 100% local.
