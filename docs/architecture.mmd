@@ -1,0 +1,69 @@
+%% ============ DIAGRAMA 1: SEQUENCE (fluxo completo) ============
+sequenceDiagram
+    autonumber
+    actor U as Usuario
+    participant T as Telegram WebView
+    participant F as Frontend Vite:3000
+    participant B as Backend Express:3001
+    participant API as Telegram Bot API
+    participant H as Hardhat Node:8545
+    participant C as Contratos
+    U->>T: Clica Open App
+    T->>F: GET / (via ngrok)
+    F->>T: carrega telegram-web-app.js
+    T-->>F: WebApp.user {id,first_name}
+    F->>B: POST /auth/telegram {id,source:webapp}
+    B->>B: valida + cria usuario no Map
+    B-->>F: 200 {user,leaderboard}
+    F->>U: Renderiza HUB
+    U->>F: Rolar Dado (ganha 3x)
+    alt Mobile sem MetaMask
+        F->>B: POST /user/:id/mint-custodial
+        B->>API: POST sendMessage {chat_id}
+        API->>U: DM NFT Mintado
+    else Desktop com MetaMask
+        F->>H: eth_sendTransaction mintItem
+        H->>C: grava NFT on-chain
+        F->>B: POST /user/:id/mint-onchain {txHash}
+        B->>API: sendMessage (com hash)
+        API->>U: DM on-chain
+    end
+    B-->>F: 200 {user,leaderboard}
+    F->>U: Mostra Meus NFTs
+
+%% ============ DIAGRAMA 2: COMPONENTES ============
+flowchart TB
+    subgraph Cel[Celular Telegram]
+        TG[Telegram App] --> WV[WebView MiniApp]
+    end
+    subgraph Tunel[ngrok HTTPS]
+        NG1[frontend 3000]
+        NG2[backend 3001]
+    end
+    subgraph Loc[Localhost WSL]
+        FE[React Vite]
+        BE[Node Express]
+        MM[MetaMask desktop]
+        HH[Hardhat 8545]
+        SC[4 Contratos]
+    end
+    subgraph Nuvem[Nuvem]
+        API[api.telegram.org]
+        BF[BotFather registro]
+    end
+    WV --> NG1 --> FE
+    FE -->|fetch| NG2 --> BE
+    BE -->|sendMessage| API --> TG
+    MM -->|JSON-RPC| HH --> SC
+    BE -.->|ethers| HH
+
+%% ============ DIAGRAMA 3: ESTADOS DO USUARIO ============
+stateDiagram-v2
+    [*] --> Anonimo
+    Anonimo --> Autenticado: POST /auth/telegram
+    Autenticado --> Jogando: PLAY
+    Jogando --> Autenticado: rolar dado
+    Jogando --> NFTGanho: 3 vitorias mint
+    NFTGanho --> Autenticado: badge + DM
+    Autenticado --> Claim: POST /claim
+    Claim --> Autenticado: +100 DASH + DM
