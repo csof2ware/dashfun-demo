@@ -1,214 +1,320 @@
-# 🎮 DashArcade — Web3 Game Hub on Telegram
+# 🎮 DashArcade — Reference Architecture
 
-> Demo de portfólio replicando o modelo *híbrido Web2/Web3* do ecossistema DashFun:
-> Telegram Mini App + Smart Contracts (Solidity) + Bot notifications + NFT loop.
+> *Multi-Chain Web3 Gaming Platform with Enterprise CI/CD & Infrastructure as Code*
+> Built to be a reference template for clean, scalable Web3 engineering — and a foundation for software education.
 
-*Stack:* Solidity 0.8.19 · Hardhat · React + Vite + TypeScript · Node/Express · Ethers v5 · Telegram Bot API · ngrok · Docker · Git
-
-## 🧠 Mindmap — Ecossistema DashFun (referência)
-```text
-DASHFUN (dashfun.games)
-├── Visao: Steam Web3 de jogos gerados por IA
-├── Plataforma core: Telegram MiniApp (+ Line/Kakao futuro)
-├── Token Economy (DFUN): deflacao, staking, nodes, demanda in-game
-├── Catalogo 200+ jogos (Dice Mage, Bass, Abyss Fishing, Match Land...)
-├── IA: NPCs, quests, assets, ferramentas de criacao
-├── NFTs interoperaveis entre jogos (cross-chain)
-├── Social: guild battles, PVP leaderboards
-├── DAO governance
-└── Modelo = P2C (Play-to-Compete), nao P2E puro
-```
-
-## 🏗️ Arquitetura
-```text
-Telegram WebView --HTTPS--> ngrok:3000 --> Frontend (React/Vite)
-Frontend --HTTPS--> ngrok:3001 --> Backend (Node/Express) --HTTPS--> api.telegram.org (DM)
-Backend --JSON-RPC--> Hardhat Node:8545 --> 4 Smart Contracts
-```
-
-## 📜 Smart Contracts (Hardhat local)
-| Contrato | Endereço | Papel |
-|---|---|---|
-| DashToken | 0x5FbDB2315678afecb367f032d93F642f64180aa3 | ERC-20, 100M, mint() |
-| DashFunNFT | 0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512 | ERC-721, mintItem() |
-| GameRewards | 0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0 | claimReward() |
-| P2CGame | 0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9 | motor P2C |
-
-## 🗺️ Diagramas de Arquitetura (Mermaid)
-
-### Fluxo completo (sequence)
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as Usuario
-    participant T as Telegram WebView
-    participant F as Frontend Vite:3000
-    participant B as Backend Express:3001
-    participant API as Telegram Bot API
-    participant H as Hardhat Node:8545
-    participant C as Contratos
-    U->>T: Clica Open App
-    T->>F: GET / (via ngrok)
-    F->>T: carrega telegram-web-app.js
-    T-->>F: WebApp.user {id,first_name}
-    F->>B: POST /auth/telegram {id,source:webapp}
-    B->>B: valida + cria usuario no Map
-    B-->>F: 200 {user,leaderboard}
-    F->>U: Renderiza HUB
-    U->>F: Rolar Dado (ganha 3x)
-    alt Mobile sem MetaMask
-        F->>B: POST /user/:id/mint-custodial
-        B->>API: POST sendMessage {chat_id}
-        API->>U: DM NFT Mintado
-    else Desktop com MetaMask
-        F->>H: eth_sendTransaction mintItem
-        H->>C: grava NFT on-chain
-        F->>B: POST /user/:id/mint-onchain {txHash}
-        B->>API: sendMessage (com hash)
-        API->>U: DM on-chain
-    end
-    B-->>F: 200 {user,leaderboard}
-    F->>U: Mostra Meus NFTs
-```
-
-### Componentes
-```mermaid
-flowchart TB
-    subgraph Cel[Celular Telegram]
-        TG[Telegram App] --> WV[WebView MiniApp]
-    end
-    subgraph Tunel[ngrok HTTPS]
-        NG1[frontend 3000]
-        NG2[backend 3001]
-    end
-    subgraph Loc[Localhost WSL]
-        FE[React Vite]
-        BE[Node Express]
-        MM[MetaMask desktop]
-        HH[Hardhat 8545]
-        SC[4 Contratos]
-    end
-    subgraph Nuvem[Nuvem]
-        API[api.telegram.org]
-        BF[BotFather registro]
-    end
-    WV --> NG1 --> FE
-    FE -->|fetch| NG2 --> BE
-    BE -->|sendMessage| API --> TG
-    MM -->|JSON-RPC| HH --> SC
-    BE -.->|ethers| HH
-```
-
-### Estados do usuário
-```mermaid
-stateDiagram-v2
-    [*] --> Anonimo
-    Anonimo --> Autenticado: POST /auth/telegram
-    Autenticado --> Jogando: PLAY
-    Jogando --> Autenticado: rolar dado
-    Jogando --> NFTGanho: 3 vitorias mint
-    NFTGanho --> Autenticado: badge + DM
-    Autenticado --> Claim: POST /claim
-    Claim --> Autenticado: +100 DASH + DM
-```
-
-## 📲 Telegram Mini App + Bot (Fase 2)
-```text
-1. Telegram -> @DashArcadeBot -> /start -> Open App
-2. Mini App abre (ngrok HTTPS -> Vite:3000)
-3. Login automatico via Telegram WebApp (ID real, sem MetaMask)
-4. HUB: header (XP/gemas) + Leaderboard + grid + Meus NFTs
-5. Dash Dice: rolar dado -> 3 vitorias = mint NFT
-6. Mint CUSTODIAL (celular) ou ON-CHAIN (desktop com MetaMask)
-7. Bot manda DM no Telegram ao mintar/claimar
-```
-
-### Gaps do whitepaper fechados
-| Gap | Resolvemos |
-|---|---|
-| Wallet-free onboarding | Login via Telegram WebApp (ID real) |
-| NFT interoperavel | Badge no HUB + contrato DashFunNFT |
-| Leaderboard / PVP | Top 10 por XP no backend |
-| Bot notifications | sendMessage da Bot API (mint + claim) |
-| Modelo hibrido Web2/Web3 | Custodial mobile + on-chain desktop |
-
-### Backend (Node/Express)
-- POST /auth/telegram valida HMAC + cria usuario
-- GET /leaderboard top 10 XP
-- POST /user/:id/claim +100 DASH + DM
-- POST /user/:id/mint-custodial NFT off-chain + DM
-- POST /user/:id/mint-onchain confirma on-chain + DM c/ hash
-- GET /health ping
-
-## 🚀 Como rodar
-### Docker
-```bash
-docker-compose up --build
-```
-### Local
-```bash
-cd contracts && npx hardhat node
-cd contracts && npx hardhat run scripts/deploy.ts --network localhost
-cd backend && npm install && npm start
-cd frontend && npm install && npm run dev
-ngrok http 3000
-ngrok http 3001
-```
-
-## 🤖 BotFather
-```text
-/newbot  -> @DashArcadeBot (token -> backend/.env)
-/newapp  -> Mini App (URL ngrok frontend, banner 640x360)
-/setdomain -> dominio ngrok frontend (sem https://)
-/setmenubutton -> botao Open App
-```
-
-## 🦊 MetaMask (on-chain desktop)
-Nome DashFun Local · RPC http://127.0.0.1:8545 · Chain ID 31337 · ETH
-Chave teste #0: 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
-
-## 🧪 Testar
-1. Telegram -> @DashArcadeBot -> /start -> Open App
-2. Jogue Dash Dice ate ganhar 3x -> NFT + DM do bot
-3. Claim -> +100 DASH + DM do bot
-4. Desktop + MetaMask Localhost -> mint/claim on-chain reais
-
-## 🔐 Seguranca
-- Token do bot em backend/.env (fora do git via .gitignore)
-- validateTelegramAuth valida HMAC; modo dev aceita hash mock
-- Chaves Hardhat somente de teste
-
-## 📝 Licenca
-MIT
-
-## 👨‍💻 Autor
-*Leonardo Poeiras* — DashArcade (demo Web3 / Telegram Mini App)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Solidity](https://img.shields.io/badge/Solidity-0.8.19-blue)](https://soliditylang.org/)
+[![Hardhat](https://img.shields.io/badge/Hardhat-2.x-yellow)](https://hardhat.org/)
+[![Node](https://img.shields.io/badge/Node-20 LTS-green)](https://nodejs.org/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-blue)](https://docs.docker.com/compose/)
 
 ---
 
-## ⚡ Execução Rápida (1-Click para Recrutadores)
+## 📖 Table of Contents
 
-Para rodar todo o ecossistema (Blockchain + Contratos + Backend + Frontend) de uma vez:
+1. [What is DashArcade?](#-what-is-dasharcade)
+2. [Macro Architecture](#-macro-architecture)
+3. [Tech Stack](#-tech-stack)
+4. [Architecture Principles](#-architecture-principles)
+5. [Project Structure](#-project-structure)
+6. [Running the Project](#-running-the-project)
+   - [Method A — Local](#method-a--local-native-nodejs)
+   - [Method B — Docker](#method-b--docker-compose)
+7. [Smart Contracts & Multi-Chain Deployment](#-smart-contracts--multi-chain-deployment)
+8. [CI/CD Pipeline](#-cicd-pipeline)
+9. [Infrastructure as Code](#-infrastructure-as-code)
+10. [Roadmap](#-roadmap)
+11. [Using as a Template](#-using-as-a-template)
+12. [License & Author](#-license--author)
 
-1. *Clone o repositório:*
+---
+
+## 🎮 What is DashArcade?
+
+DashArcade is a *production-grade Web3 gaming platform* that validates the *Progressive Decentralization* thesis:
+
+- 📱 *Mobile (Telegram Mini App):* wallet-free, custodial onboarding via Telegram OAuth
+- 🖥️ *Desktop (React + MetaMask):* full on-chain sovereignty with non-custodial wallets
+- ⛽ *Gas Analyzer:* real-time multi-chain gas comparison with USD conversion and "cheapest chain" recommendation
+- 🤖 *Telegram Bot:* automated DM notifications on mint/claim events
+- 🔗 *Multi-Chain:* the same contracts deployed to Hardhat Local, Polygon Amoy and Base Sepolia
+
+---
+
+## 🏗️ Macro Architecture
+
+![DashArcade Reference Architecture](assets/dasharcade-reference-architecture.png)
+
+### Components
+
+| Layer | Component | Responsibility |
+|---|---|---|
+| *UI* | Telegram Mini App (Mobile) | Custodial flow, wallet-free onboarding |
+| *UI* | React/Vite Frontend (Desktop) | Non-custodial flow via MetaMask |
+| *API* | Backend API (Node.js/Express) | API Gateway, Auth/Game/Claim controllers, Gas Analyzer Service |
+| *Bot* | Telegram Bot API | Sends DM on mint/claim events |
+| *Chain* | Smart Contracts (Solidity) | DashToken (ERC-20), DashFunNFT (ERC-721), GameRewards, P2CGame, GasOracle |
+| *Chain* | Multi-Chain Deployment | Hardhat Local (8545), Polygon Amoy (80002), Base Sepolia (84532) |
+| *Ops* | CI/CD Pipeline | GitHub Actions → Jenkins → SonarQube → Slither → Approval → Deploy |
+| *Ops* | Infrastructure (IaC) | Terraform, Ansible, Docker Compose, AWS/DigitalOcean |
+
+### Data Flows (as shown in the diagram)
+
+1. *Login:* UI → Backend (Telegram OAuth / MetaMask signature)
+2. *API Calls:* UI → Backend Gateway (REST)
+3. *On-Chain:* Backend → Smart Contracts (Ethers.js RPC calls)
+4. *Multi-Chain:* Contracts deployed to 3 EVM networks (same bytecode, different addresses)
+5. *Notifications:* Backend → Telegram Bot → DM to user on mint/claim
+6. *Gas Analysis:* Gas Analyzer → queries all 3 chains → returns cheapest-chain recommendation to UI
+7. *Deploy:* CI/CD pipeline → automated deploy to all environments after approval gates
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| *Smart Contracts* | Solidity 0.8.19, Hardhat 2.x, OpenZeppelin |
+| *Backend API* | Node.js 20 LTS, Express, Ethers.js v6, REST |
+| *Frontend* | React 18, Vite, TailwindCSS, MetaMask SDK |
+| *Bot* | Telegram Bot API (polling) |
+| *Multi-Chain* | Polygon Amoy, Base Sepolia, Hardhat Local |
+| *CI/CD* | Jenkins, GitHub Actions, SonarQube, Slither |
+| *IaC / Ops* | Terraform, Ansible, Docker Compose |
+
+---
+
+## 🏛️ Architecture Principles
+
+1. *APItization First* — the frontend never talks to the chain directly; everything goes through the REST API layer.
+2. *Progressive Decentralization* — custodial on mobile, non-custodial on desktop; same contracts, different UX.
+3. *Chain-Agnostic Contracts* — identical bytecode deploys to any EVM chain via configuration only.
+4. *Security by Default* — Slither audit + SonarQube quality gates + manual approval before any deploy.
+5. *Reproducible Infrastructure* — Docker for parity, Terraform + Ansible for cloud provisioning.
+6. *Educational Structure* — modular folders designed to be reused as course material.
+
+---
+
+## 📂 Project Structure
+
+text
+dashfun-demo/
+├── contracts/              # Solidity + Hardhat (TypeScript config)
+│   ├── contracts/          #   DashToken, DashFunNFT, GameRewards, P2CGame, GasOracle
+│   ├── scripts/            #   deploy.js (multi-chain, saves addresses.json)
+│   ├── test/               #   unit tests (Mocha/Chai)
+│   ├── deployments/        #   per-network address books (auto-generated)
+│   └── hardhat.config.ts   #   network definitions (local / amoy / base)
+├── backend/                # Node.js/Express API (APItized)
+│   ├── src/
+│   │   ├── controllers/    #   auth, game, claim
+│   │   ├── services/       #   gas-analyzer, telegram-bot
+│   │   └── middleware/     #   auth, rate-limit
+│   └── .env                #   TELEGRAM_BOT_TOKEN, PORT, FRONTEND_URL
+├── frontend/               # React + Vite (Telegram Mini App + desktop)
+├── docs/
+│   └── architecture/       #   dasharcade-reference-architecture.png
+├── docker-compose.yml      # Method B orchestration
+├── start.sh                # Method A one-click bootstrap
+└── README.md
+
+
+---
+
+## 🚀 Running the Project
+
+There are *two supported ways* to run DashArcade: *Local (native Node)* and *Docker*. Both produce the same running system.
+
+### Prerequisites (both methods)
+
+| Tool | Version | Needed for |
+|---|---|---|
+| Node.js | 20 LTS (via nvm) | Method A |
+| Docker + Compose | v24+ / v2+ | Method B |
+| Git | any | cloning |
+| MetaMask | with testnets enabled | interacting |
+
+### Environment Variables
+
+Create the following .env files *before* running:
+
+*contracts/.env*
+env
+PRIVATE_KEY=0xYOUR_TEST_WALLET_PRIVATE_KEY
+
+
+*backend/.env*
+env
+TEGRAM_BOT_TOKEN=123456:ABC-DEF...
+PORT=3001
+FRONTEND_URL=http://localhost:3000
+
+
+> 🔐 *Security note:* never commit .env files. Use a throwaway test wallet (label it teste_wallet), never your main account.
+
+---
+
+### Method A — Local (native Node.js)
+
+#### A.1 One-click bootstrap (recommended)
+
 bash
-   git clone https://github.com/csof2ware/dashfun-demo.git
-   cd dashfun-demo
+git clone https://github.com/csof2ware/dashfun-demo.git
+cd dashfun-demo
+./start.sh
 
 
-2. *Configure o Token do Bot (obrigatório para o Backend):*
+start.sh boots, in order:
+
+| Step | Action |
+|---|---|
+| 1 | Starts Hardhat node on 127.0.0.1:8545 |
+| 2 | Deploys the 4 core contracts to the local chain |
+| 3 | Starts the Backend API on port 3001 |
+| 4 | Starts the React frontend on port 3000 |
+| 5 | Starts the Telegram Bot in polling mode |
+
+#### A.2 Manual, service by service
+
 bash
-   cp backend/.env.example backend/.env
-   # Edite backend/.env e cole seu TELEGRAM_BOT_TOKEN
+# 1. Chain + contracts
+cd contracts
+npm install
+npx hardhat node                 # terminal 1 (leave running)
+npx hardhat run scripts/deploy.js --network localhost   # terminal 2
+
+# 2. Backend API
+cd ../backend
+npm install
+npm run dev                      # terminal 3
+
+# 3. Frontend
+cd ../frontend
+npm install
+npm run dev                      # terminal 4
 
 
-3. *Execute o script mágico:*
+#### A.3 Deploying to testnets (optional)
+
 bash
-   ./start.sh
+cd contracts
+npx hardhat run scripts/deploy.js --network polygonAmoy   # needs POL from faucet
+npx hardhat run scripts/deploy.js --network baseSepolia   # needs ETH from faucet
 
 
-4. *Acesse:*
-   - Frontend: http://localhost:3000
-   - Backend: http://localhost:3001
+Addresses are written to contracts/deployments/<network>.json and merged into contracts/deployments/addresses.json, which the frontend consumes automatically.
 
-> *Nota sobre o Telegram:* O Telegram Mini App exige HTTPS. Para testar a integração completa com o bot no celular, é necessário expor o frontend via ngrok http 3000 e atualizar o /setdomain no BotFather. A versão Web (Desktop + MetaMask) funciona 100% local.
+---
+
+### Method B — Docker (Compose)
+
+bash
+git clone https://github.com/csof2ware/dashfun-demo.git
+cd dashfun-demo
+docker compose up --build -d
+
+
+Check status and logs:
+
+bash
+docker compose ps
+docker compose logs -f backend
+docker compose logs -f frontend
+
+
+Stop everything:
+
+bash
+docker compose down          # keep volumes
+docker compose down -v       # wipe volumes too
+
+
+---
+
+### ✅ Verifying the system is up
+
+| Service | URL / Port | Expected |
+|---|---|---|
+| Frontend | http://localhost:3000 | React app loads |
+| Backend API | http://localhost:3001/api/health | {"status":"ok"} |
+| Hardhat node | http://127.0.0.1:8545 | JSON-RPC responds |
+| Telegram Bot | — (polling) | logs show Bot started |
+
+### 🆘 Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Expected valid bigint: 0 < bigint < curve.n | PRIVATE_KEY invalid/zero — regenerate a test wallet and ensure 66 chars with 0x |
+| insufficient funds on testnet | request POL/ETH from the network faucet for your deploy address |
+| Port already in use | docker compose down or kill the process on 3000/3001/8545 |
+| Hardhat warns about Node version | nvm use 20 (Hardhat 2 supports Node 18/20/22) |
+
+---
+
+## 🔗 Smart Contracts & Multi-Chain Deployment
+
+| Contract | Standard | Purpose |
+|---|---|---|
+| DashToken | ERC-20 | in-game currency |
+| DashFunNFT | ERC-721 | game items / rewards |
+| GameRewards | — | reward distribution logic |
+| P2CGame | — | play-to-claim game loop |
+| GasOracle | — | on-chain gas reference |
+
+### Deployment Targets
+
+| Network | Chain ID | Purpose | Status |
+|---|---|---|---|
+| Hardhat Local | 31337 | development | ✅ Active |
+| Polygon Amoy | 80002 | testnet (L2) | ✅ Active |
+| Base Sepolia | 84532 | testnet (Superchain) | ✅ Active |
+| Polygon Mainnet | 137 | production | 🚧 Planned |
+| Base Mainnet | 8453 | production | 🚧 Planned |
+
+---
+
+## 🔄 CI/CD Pipeline
+
+text
+GitHub Push → GitHub Actions (lint/test) → Jenkins Pipeline →
+SonarQube Quality Gate → Slither Security Audit →
+Manual Approval Gate → Deploy (Docker / Terraform)
+
+
+- *SonarQube* enforces quality gates on backend/frontend code
+- *Slither* performs static security analysis of Solidity
+- *Manual Approval Gate* blocks production deploys until a human approves
+
+Pipeline definition: cicd/Jenkinsfile (Sprint 2)
+
+---
+
+## ☁️ Infrastructure as Code
+
+- *Terraform modules* (infra/terraform/) provision cloud resources idempotently
+- *Ansible playbooks* (infra/ansible/) configure servers (Docker, Jenkins, SonarQube)
+- *Remote state* stored in S3 with DynamoDB locking (Sprint 3)
+
+---
+
+## 🗺️ Roadmap
+
+- [x] *Sprint 1:* Core Web3, multi-chain deploy, Gas Analyzer, Telegram Bot
+- [ ] *Sprint 2:* Jenkins + SonarQube + Slither pipeline, approval gates
+- [ ] *Sprint 3:* Terraform + Ansible, Docker Swarm / K3s
+- [ ] *Sprint 4:* OpenAPI/Swagger docs, C4 diagrams, TEMPLATE_GUIDE.md
+
+---
+
+## 📚 Using as a Template
+
+DashArcade is designed to be cloned as a *starting point* for Web3 engineering courses, internal company templates, and new dApp projects. See docs/guides/TEMPLATE_GUIDE.md (Sprint 4).
+
+---
+
+## 📜 License & Author
+
+MIT © [Leonardo Poeiras](https://github.com/csof2ware) — Web3 / Blockchain Engineer
+
+> "Most Web3 projects are demos. This one is a reference."
