@@ -1,0 +1,67 @@
+# Web3 Interview Tips & Curiosities
+
+One-liner answers with the "why" behind each. Built from real project incidents.
+
+## 1. Deterministic contract addresses (CREATE)
+Contract address = keccak256(rlp([deployer_address, nonce]))[12:].
+Same deployer wallet + same nonce sequence on two chains = IDENTICAL addresses.
+We observed this live: our 4 contracts have the same address on Polygon Amoy and Base Sepolia.
+Interview line: "Address determinism comes from sender+nonce, not from the chain."
+
+## 2. CREATE2 for nonce-independent determinism
+CREATE2 = keccak256(0xff ++ deployer ++ salt ++ bytecodeHash).
+Guarantees the same address on every chain even with different nonces.
+Used by Uniswap and Gnosis Safe. Production plan: fixed salt via CREATE2.
+
+## 3. Private key validity range (secp256k1)
+A private key must satisfy 0 < key < curve.n. A zeroed or malformed key
+throws "Expected valid bigint: 0 < bigint < curve.n".
+Interview line: "Key space is a scalar field; zero and overflow are invalid scalars."
+
+## 4. The 0x prefix is notation, not value
+0x only signals "hexadecimal follows". The value is the 64 hex chars after it.
+MetaMask may display keys without 0x; tooling accepts both, canonical form includes it.
+
+## 5. One key, every EVM chain
+A private key derives the SAME address on all EVM chains.
+What changes per chain: balance, nonce, gas token. Non-EVM chains (BTC, SOL) use different curves.
+
+## 6. Progressive Decentralization
+Custodial UX on mobile (Telegram OAuth, wallet-free) and non-custodial on desktop (MetaMask).
+Same contracts, two onboarding philosophies. Mass adoption first, sovereignty on demand.
+
+## 7. APItization
+The frontend never calls the chain directly; everything flows through a REST API layer.
+Benefits: caching, rate limiting, consistent errors, swap-able chain providers.
+
+## 8. Hot wallet for CI vs personal wallet
+Never put a personal MetaMask key in .env or CI. Generate a throwaway deploy wallet
+(ethers.Wallet.createRandom()), fund it via faucet, rotate per environment.
+Production keys live in a secrets manager, injected at pipeline runtime.
+
+## 9. Ethers v5 -> v6 breaking changes
+contract.deployed() -> contract.waitForDeployment()
+contract.address -> await contract.getAddress()
+ethers.utils.parseEther -> ethers.parseEther
+Mixing v5 packages with v6 causes ERESOLVE peer-dependency conflicts.
+
+## 10. Hardhat 2 vs Hardhat 3
+Hardhat 3 requires Node >= 22.13 and a different toolbox line.
+Hardhat 2 works with Node 18/20/22 and @nomicfoundation/hardhat-toolbox@^4.
+Pin versions explicitly to avoid silent major upgrades.
+
+## 11. L2 sequencer confirmation
+BaseScan shows "Confirmed by Sequencer": on L2s, transactions are first ordered
+by the sequencer, then posted to L1. Finality has two stages.
+
+## 12. RPC redundancy is mandatory
+Public RPC endpoints die or change DNS (we hit ENOTFOUND on rpc-amoy.polygon.technology).
+Always configure fallback providers (publicnode, tenderly, drpc) per network.
+
+## 13. Testnets and faucets
+Testnets replicate mainnet semantics with worthless tokens. Faucets rate-limit to
+prevent abuse. Deploy cost on L2 testnets is tiny but non-zero: keep a funded deploy wallet.
+
+## 14. Nonce is per-chain
+Replay protection and ordering are independent per chain. The same account can have
+nonce 5 on Polygon and nonce 2 on Base simultaneously.
