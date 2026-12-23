@@ -382,3 +382,13 @@ TS1127: Invalid character
 ---
 
 APPEND NEW ENTRIES BELOW THIS LINE
+## INSIGHT: Slither findings severity levels
+
+Slither reports 4 severity levels:
+- *High*: Reentrancy, unchecked transfer, tx.origin → BLOCK deploy
+- *Medium*: Missing zero-address check, unchecked return → BLOCK deploy
+- *Low*: Missing events, naming → Optional fix
+- *Informational*: immutable suggestions, const candidates → Nice to have
+
+We got 46 findings, all Informational. Real vulnerabilities would be < 5.
+Rule: --fail-on medium in CI blocks PRs with real risks.
