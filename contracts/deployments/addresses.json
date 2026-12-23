@@ -1,0 +1,22 @@
+{
+  "polygonAmoy": {
+    "network": "polygonAmoy",
+    "contracts": {
+      "DashToken": "0x96b51ecc8e6C2E671693E5FC3aeE1e53f6133FDa",
+      "DashFunNFT": "0x9C792D16fa877E4e07616C74dDA5549787784787",
+      "GameRewards": "0x2f12d52d4D39776408FFd588b8875113b7eea2d2",
+      "P2CGame": "0x84605C444641eDc2447Cfcf03Fe0aFCDB2c6e374"
+    },
+    "timestamp": "2026-12-22T13:11:33.928Z"
+  },
+  "baseSepolia": {
+    "network": "baseSepolia",
+    "contracts": {
+      "DashToken": "0x96b51ecc8e6C2E671693E5FC3aeE1e53f6133FDa",
+      "DashFunNFT": "0x9C792D16fa877E4e07616C74dDA5549787784787",
+      "GameRewards": "0x2f12d52d4D39776408FFd588b8875113b7eea2d2",
+      "P2CGame": "0x84605C444641eDc2447Cfcf03Fe0aFCDB2c6e374"
+    },
+    "timestamp": "2026-12-22T13:13:53.888Z"
+  }
+}
