@@ -34,17 +34,17 @@ pipeline {
 
         stage('Code Quality (SonarQube)') {
             steps {
-                // Injeta o token do cofre na variável SONAR_TOKEN
                 withCredentials([string(credentialsId: 'SONAR_TOKEN', variable: 'SONAR_TOKEN')]) {
                     sh '''
                         echo "Rodando análise do SonarQube..."
                         docker run --rm \
+                            --network infra-docker_dasharcade-net \
                             -v $(pwd):/usr/src \
                             -w /usr/src \
                             sonarsource/sonar-scanner-cli \
                             -Dsonar.projectKey=dasharcade \
                             -Dsonar.sources=contracts/contracts,backend/src,frontend/src \
-                            -Dsonar.host.url=http://host.docker.internal:9000 \
+                            -Dsonar.host.url=http://dasharcade-sonarqube:9000 \
                             -Dsonar.login=${SONAR_TOKEN}
                     '''
                 }
