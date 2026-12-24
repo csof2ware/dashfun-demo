@@ -34,6 +34,9 @@ pipeline {
 
         stage('Code Quality (SonarQube)') {
             steps {
+                // Vamos ver o que tem na pasta antes de rodar (para debug)
+                sh 'echo "Conteúdo do workspace:" && ls -la'
+                
                 withCredentials([string(credentialsId: 'SONAR_TOKEN', variable: 'SONAR_TOKEN')]) {
                     sh '''
                         echo "Rodando análise do SonarQube..."
@@ -43,7 +46,8 @@ pipeline {
                             -w /usr/src \
                             sonarsource/sonar-scanner-cli \
                             -Dsonar.projectKey=dasharcade \
-                            -Dsonar.sources=contracts,backend/src,frontend/src \
+                            -Dsonar.sources=. \
+                            -Dsonar.exclusions=*/node_modules/,/test/,/.test.js,*/.spec.js,*/infra/* \
                             -Dsonar.host.url=http://localhost:9000 \
                             -Dsonar.login=${SONAR_TOKEN}
                     '''
