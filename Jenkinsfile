@@ -7,9 +7,7 @@ pipeline {
 
     stages {
         stage('Checkout') {
-            steps {
-                checkout scm
-            }
+            steps { checkout scm }
         }
 
         stage('Install & Compile') {
@@ -29,6 +27,25 @@ pipeline {
                     sh '''
                         pip install slither-analyzer
                         slither . --filter-paths "node_modules|@openzeppelin" --exclude-informational --exclude-optimization --fail-on medium || true
+                    '''
+                }
+            }
+        }
+
+        stage('Code Quality (SonarQube)') {
+            steps {
+                // Injeta o token do cofre na variável SONAR_TOKEN
+                withCredentials([string(credentialsId: 'SONAR_TOKEN', variable: 'SONAR_TOKEN')]) {
+                    sh '''
+                        echo "Rodando análise do SonarQube..."
+                        docker run --rm \
+                            -v $(pwd):/usr/src \
+                            -w /usr/src \
+                            sonarsource/sonar-scanner-cli \
+                            -Dsonar.projectKey=dasharcade \
+                            -Dsonar.sources=contracts/contracts,backend/src,frontend/src \
+                            -Dsonar.host.url=http://host.docker.internal:9000 \
+                            -Dsonar.login=${SONAR_TOKEN}
                     '''
                 }
             }
@@ -57,14 +74,8 @@ pipeline {
     }
 
     post {
-        always {
-            echo 'Pipeline finished.'
-        }
-        success {
-            echo 'Pipeline succeeded! Contracts deployed.'
-        }
-        failure {
-            echo 'Pipeline failed. Check logs.'
-        }
+        always { echo 'Pipeline finished.' }
+        success { echo 'Pipeline succeeded! Contracts deployed.' }
+        failure { echo 'Pipeline failed. Check logs.' }
     }
 }
