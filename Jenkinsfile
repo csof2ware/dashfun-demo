@@ -43,7 +43,7 @@ pipeline {
                             -w /usr/src \
                             sonarsource/sonar-scanner-cli \
                             -Dsonar.projectKey=dasharcade \
-                            -Dsonar.sources=contracts/contracts,backend/src,frontend/src \
+                            -Dsonar.sources=contracts,backend/src,frontend/src \
                             -Dsonar.host.url=http://localhost:9000 \
                             -Dsonar.login=${SONAR_TOKEN}
                     '''
