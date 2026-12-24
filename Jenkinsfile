@@ -38,13 +38,13 @@ pipeline {
                     sh '''
                         echo "Rodando análise do SonarQube..."
                         docker run --rm \
-                            --network infra-docker_dasharcade-net \
+                            --network host \
                             -v $(pwd):/usr/src \
                             -w /usr/src \
                             sonarsource/sonar-scanner-cli \
                             -Dsonar.projectKey=dasharcade \
                             -Dsonar.sources=contracts/contracts,backend/src,frontend/src \
-                            -Dsonar.host.url=http://dasharcade-sonarqube:9000 \
+                            -Dsonar.host.url=http://localhost:9000 \
                             -Dsonar.login=${SONAR_TOKEN}
                     '''
                 }
